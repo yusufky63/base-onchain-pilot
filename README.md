@@ -179,8 +179,8 @@ controls.
    dedicated test issuer wallet; verify calldata and receipts in BaseScan.
 8. Confirm security headers at the deployed edge and monitor structured server
    errors.
-9. Select and add a repository license before making the GitHub repository
-   public.
+9. Select and add the intended repository license before accepting external
+   contributions.
 
 A strict Content Security Policy is intentionally not shipped yet: wallet popup,
 RPC, indexer, and analytics origins must first be finalized for the production
@@ -211,6 +211,6 @@ tests/e2e/             Responsive, security-header, and Axe browser tests
 
 Read [CONTRIBUTING.md](CONTRIBUTING.md) before changing an onchain write path.
 
-No license has been selected yet. Source code published without a license is
-not open source by default. Choose and add the intended license before the
-repository is made public.
+No license has been selected yet. Public source visibility does not grant reuse
+rights by default. Choose and add the intended license before accepting
+external contributions.
