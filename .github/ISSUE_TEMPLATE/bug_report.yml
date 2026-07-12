@@ -1,0 +1,45 @@
+name: Bug report
+description: Report a reproducible application or protocol-integration defect.
+title: "[Bug]: "
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Do not include private keys, seed phrases, RPC credentials, or sensitive wallet data.
+  - type: input
+    id: version
+    attributes:
+      label: Version or commit
+      placeholder: Commit SHA or deployment URL
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Reproduction steps
+      description: Include the route, token address if public, and exact sequence of actions.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+      description: Include sanitized console or transaction errors when available.
+    validations:
+      required: true
+  - type: dropdown
+    id: wallet
+    attributes:
+      label: Wallet connector
+      options:
+        - Base Account
+        - Injected browser wallet
+        - Disconnected / read-only
+    validations:
+      required: true
