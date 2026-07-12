@@ -37,6 +37,11 @@ import {
   getBaseRpcUrls,
   MAX_UINT128,
 } from "@/lib/b20/constants";
+import {
+  B20_INITIALIZATION_PENDING_MESSAGE,
+  type B20InitializationRetryOptions,
+  withB20InitializationRetry,
+} from "@/lib/b20/inspection-retry";
 import type {
   B20RoleName,
   B20PermitRequest,
@@ -115,8 +120,12 @@ export function detectB20Variant(address: Address): B20Variant {
 export async function inspectB20Token(
   tokenAddress: Address,
   account?: Address | null,
+  retryOptions?: B20InitializationRetryOptions,
 ): Promise<B20Token> {
-  return withRpcRetry(() => inspectB20TokenOnce(tokenAddress, account));
+  return withB20InitializationRetry(
+    () => withRpcRetry(() => inspectB20TokenOnce(tokenAddress, account)),
+    retryOptions,
+  );
 }
 
 async function inspectB20TokenOnce(
@@ -141,7 +150,7 @@ async function inspectB20TokenOnce(
   ]);
 
   if (!isB20 || !isInitialized) {
-    throw new Error("This address is not an initialized B20 token.");
+    throw new Error(B20_INITIALIZATION_PENDING_MESSAGE);
   }
 
   const variant = detectB20Variant(address);

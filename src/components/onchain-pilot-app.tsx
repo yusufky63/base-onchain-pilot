@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Activity,
   BookOpenText,
@@ -90,6 +90,8 @@ type AppView =
 
 const TOKEN_STORAGE_KEY = "onchain-pilot:b20-tokens";
 const RECEIPT_STORAGE_KEY = "onchain-pilot:receipts";
+const CREATED_TOKEN_INSPECTION_ATTEMPTS = 6;
+const CREATED_TOKEN_RETRY_BASE_DELAY_MS = 700;
 
 function readStoredTokens(): StoredToken[] {
   try {
@@ -134,6 +136,9 @@ export function OnchainPilotApp({
   const [tokenError, setTokenError] = useState<string | null>(null);
   const [importAddress, setImportAddress] = useState<Address | null>(null);
   const [receipts, setReceipts] = useState<TransactionReceiptSummary[]>([]);
+  const [waitingForInitialization, setWaitingForInitialization] =
+    useState(false);
+  const initializingTokenAddressRef = useRef<Address | null>(null);
 
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -199,9 +204,26 @@ export function OnchainPilotApp({
       setTokenLoading(true);
       setTokenError(null);
       const { inspectB20Token } = await import("@/lib/b20/client");
-      const token = await inspectB20Token(selectedAddress, wallet.address);
+      const waitForInitialization =
+        initializingTokenAddressRef.current === selectedAddress;
+      if (waitForInitialization) setWaitingForInitialization(true);
+      const token = await inspectB20Token(
+        selectedAddress,
+        wallet.address,
+        waitForInitialization
+          ? {
+              attempts: CREATED_TOKEN_INSPECTION_ATTEMPTS,
+              baseDelayMs: CREATED_TOKEN_RETRY_BASE_DELAY_MS,
+            }
+          : undefined,
+      );
+      if (waitForInitialization) {
+        initializingTokenAddressRef.current = null;
+        setWaitingForInitialization(false);
+      }
       setSelectedToken(token);
     } catch (error) {
+      setWaitingForInitialization(false);
       setSelectedToken(null);
       setTokenError(errorMessage(error));
     } finally {
@@ -246,7 +268,10 @@ export function OnchainPilotApp({
   const openToken = (
     address: Address,
     token?: B20Token,
+    waitForInitialization = false,
   ) => {
+    initializingTokenAddressRef.current = waitForInitialization ? address : null;
+    setWaitingForInitialization(waitForInitialization);
     setSelectedAddress(address);
     setSelectedToken(token ?? null);
     setTokenError(null);
@@ -258,13 +283,18 @@ export function OnchainPilotApp({
   const addStoredToken = (
     token: B20Token | { address: Address },
     source: StoredToken["source"],
+    addedAt: number,
   ) => {
     const next: StoredToken[] = [
-      { address: token.address, source, addedAt: Date.now() },
+      { address: token.address, source, addedAt },
       ...storedTokens.filter((item) => item.address !== token.address),
     ];
     persistTokens(next);
-    openToken(token.address, "name" in token ? token : undefined);
+    openToken(
+      token.address,
+      "name" in token ? token : undefined,
+      source === "created",
+    );
   };
 
   const addReceipt = (receipt: TransactionReceiptSummary) => {
@@ -273,16 +303,16 @@ export function OnchainPilotApp({
     localStorage.setItem(RECEIPT_STORAGE_KEY, JSON.stringify(next));
   };
 
-  const handleImport = (token: B20Token) => {
-    addStoredToken(token, "imported");
+  const handleImport = (token: B20Token, importedAt: number) => {
+    addStoredToken(token, "imported", importedAt);
     addReceipt({
-      id: `import:${token.address}:${Date.now()}`,
+      id: `import:${token.address}:${importedAt}`,
       type: "import",
       title: `Added ${token.symbol}`,
       description: shortenAddress(token.address, 6),
       status: "confirmed",
       tokenAddress: token.address,
-      createdAt: Date.now(),
+      createdAt: importedAt,
     });
   };
 
@@ -355,7 +385,7 @@ export function OnchainPilotApp({
         <main className="execution-canvas">
           {view === "asset" && selectedAddress ? (
             tokenLoading && !selectedToken ? (
-              <div className="canvas-loading"><RefreshCw className="spin" size={22} /><span>Reading B20 state</span></div>
+              <div className="canvas-loading"><RefreshCw className="spin" size={22} /><span>{waitingForInitialization ? "Waiting for B20 initialization" : "Reading B20 state"}</span></div>
             ) : selectedToken ? (
               <TokenWorkspace key={selectedToken.address} token={selectedToken} refreshing={tokenLoading} onRefresh={refreshToken} onReceipt={addReceipt} />
             ) : (
@@ -385,7 +415,7 @@ export function OnchainPilotApp({
               activeToken={selectedToken}
               key={wallet.address || "disconnected"}
               onOpenToken={(address) =>
-                addStoredToken({ address }, "discovered")
+                addStoredToken({ address }, "discovered", Date.now())
               }
               onReceipt={addReceipt}
               receipts={receipts}
@@ -398,7 +428,12 @@ export function OnchainPilotApp({
               assetActive={protocolStatus?.asset ?? false}
               stablecoinActive={protocolStatus?.stablecoin ?? false}
               onCreated={(result) => {
-                addStoredToken({ address: result.tokenAddress }, "created");
+                const createdAt = Date.now();
+                addStoredToken(
+                  { address: result.tokenAddress },
+                  "created",
+                  createdAt,
+                );
                 addReceipt({
                   id: result.hash,
                   type: "create",
@@ -408,13 +443,13 @@ export function OnchainPilotApp({
                   hash: result.hash,
                   tokenAddress: result.tokenAddress,
                   blockNumber: result.blockNumber.toString(),
-                  createdAt: Date.now(),
+                  createdAt,
                 });
               }}
             />
           ) : null}
 
-          {view === "import" ? <ImportPanel key={importAddress || "manual"} initialAddress={importAddress} onImported={handleImport} /> : null}
+          {view === "import" ? <ImportPanel key={importAddress || "manual"} initialAddress={importAddress} onImported={(token) => handleImport(token, Date.now())} /> : null}
           {view === "policies" ? <PolicyPage onReceipt={addReceipt} /> : null}
           {view === "activity" ? <ActivityPage receipts={receipts} /> : null}
           {view === "how-it-works" ? (
