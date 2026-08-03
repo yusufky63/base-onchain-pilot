@@ -19,16 +19,16 @@
     "audit:prod": "npm audit --omit=dev"
   },
   "dependencies": {
-    "@base-org/account": "^2.5.7",
+    "@base-org/account": "^2.5.8",
     "@base-org/account-ui": "^1.0.1",
     "clsx": "^2.1.1",
-    "lucide-react": "^1.24.0",
-    "next": "16.2.10",
+    "lucide-react": "^1.28.0",
+    "next": "16.2.12",
     "qrcode": "^1.5.4",
-    "react": "^19.2.7",
-    "react-dom": "^19.2.7",
+    "react": "^19.2.8",
+    "react-dom": "^19.2.8",
     "tailwind-merge": "^3.6.0",
-    "viem": "^2.55.0"
+    "viem": "^2.55.10"
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.12.1",
